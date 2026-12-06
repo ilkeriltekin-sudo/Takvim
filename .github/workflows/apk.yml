@@ -21,10 +21,13 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: android-actions/setup-android@v3
+           - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Bağımlılıkları kur
         run: |
           npm install --no-audit --no-fund
-          pip install pillow
+          python -m pip install pillow
       - name: Android projesini hazırla
         run: npm run android:prepare
       - name: APK derle

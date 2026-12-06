@@ -20,10 +20,13 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Android lisanslarını kabul et
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKM" --licenses > /dev/null || true
       - name: Bağımlılıkları kur
         run: |
           npm install --no-audit --no-fund

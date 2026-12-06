@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Takvim</title>
+<meta name="theme-color" content="#12211e">
+<meta name="description" content="Takvim, namaz takibi, görevler, alışveriş listesi ve notlar">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Takvim">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-tab="takvim">
+<div id="app">
+  <aside id="side" aria-label="Yan panel">
+    <div id="mini"></div>
+    <nav id="tabs" aria-label="Paneller"></nav>
+    <div id="panel"></div>
+  </aside>
+  <main id="main">
+    <header id="bar">
+      <div class="nav">
+        <button class="btn" data-act="today">Bugün</button>
+        <button class="btn ico" data-act="prev" aria-label="Önceki">&#8249;</button>
+        <button class="btn ico" data-act="next" aria-label="Sonraki">&#8250;</button>
+      </div>
+      <h1 id="title"></h1>
+      <div class="seg" id="views" role="tablist" aria-label="Görünüm">
+        <button data-view="gun">Gün</button>
+        <button data-view="hafta">Hafta</button>
+        <button data-view="ay">Ay</button>
+        <button data-view="uc">3 Ay</button>
+      </div>
+      <div class="search"><input id="search" type="search" placeholder="Ara" autocomplete="off" aria-label="Ara"><div id="results"></div></div>
+      <button class="btn ico" data-act="settings" aria-label="Ayarlar" title="Ayarlar">&#9881;</button>
+    </header>
+    <div id="quick">
+      <input id="qa" type="text" placeholder="Hızlı ekle: Yarın 15:00 Ali ile kahve" autocomplete="off" aria-label="Hızlı etkinlik ekle">
+      <button class="btn primary" data-act="newev">+ Etkinlik</button>
+      <div id="qprev" aria-live="polite"></div>
+    </div>
+    <div id="banner"></div>
+    <div id="view"></div>
+  </main>
+</div>
+<nav id="bottom" aria-label="Ana gezinme"></nav>
+<div id="scrim" data-act="sheetclose"></div>
+<aside id="sheet" aria-label="Gün ayrıntısı"></aside>
+<div id="modal" role="dialog" aria-modal="true"></div>
+<div id="alarm" aria-live="assertive"></div>
+<div id="toasts" aria-live="polite"></div>
+<input type="file" id="xl" accept=".xlsx,.xls,.ics,text/calendar" multiple hidden>
+<input type="file" id="bk" accept=".json,application/json" hidden>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/views.js"></script>
+<script src="js/sounds.js"></script>
+<script src="js/native.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

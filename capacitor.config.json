@@ -1,0 +1,9 @@
+{
+  "appId": "tr.takvim.planlayici",
+  "appName": "Takvim",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_takvim", "iconColor": "#1F9D6B" }
+  },
+  "android": { "allowMixedContent": false }
+}

@@ -7,8 +7,8 @@
   const SR = 22050;
   // Ad, açıklama, hangi kategori için önerilir
   const LIST = [
-    { id: 'huzur', name: 'Huzur (yumuşak çan)', hint: 'namaz' },
-    { id: 'ney', name: 'Ney (sakin üfleme)', hint: 'namaz' },
+    { id: 'huzur', name: 'Huzur (yumuşak çan)', hint: 'sakin' },
+    { id: 'ney', name: 'Ney (sakin üfleme)', hint: 'sakin' },
     { id: 'zil', name: 'Zil (ding-dong)', hint: 'toplantı' },
     { id: 'nota', name: 'Nota (kısa melodi)', hint: 'görev' }
   ];

@@ -1,6 +1,6 @@
 /* Çevrimdışı çalışma: önce önbellek, arkada güncelle */
-const V = 'takvim-v2';
-const ASSETS = ['./', 'index.html', 'css/app.css', 'js/data.js', 'js/core.js', 'js/views.js', 'js/app.js', 'js/sounds.js', 'js/native.js', 'vendor/xlsx.full.min.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const V = 'takvim-v4';
+const ASSETS = ['./', 'index.html', 'css/app.css', 'js/data.js', 'js/core.js', 'js/views.js', 'js/app.js', 'js/sounds.js', 'js/native.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

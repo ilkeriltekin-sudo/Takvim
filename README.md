@@ -1,6 +1,6 @@
 # Takvim
 
-Takvim, namaz takibi, yapılacaklar, alışveriş listesi ve notlar. Tek klasörlük, derleme gerektirmeyen bir PWA: telefonda uygulama gibi kurulur ve internetsiz çalışır.
+Takvim, akademik takvim, yapılacaklar, alışveriş listesi ve notlar. Tek klasörlük, derleme gerektirmeyen bir PWA: telefonda uygulama gibi kurulur ve internetsiz çalışır.
 
 ## GitHub Pages ile yayınlama
 
@@ -18,18 +18,11 @@ Takvim, namaz takibi, yapılacaklar, alışveriş listesi ve notlar. Tek klasör
 
 ## Her yıl yapılacak güncelleme
 
-Üç şey yılda bir güncellenir. Uygulama gerektiğinde ana ekranda uyarı gösterir.
+Yılda yalnızca akademik takvim güncellenir. Uygulama gerektiğinde ana ekranda uyarı gösterir.
 
-**1. Namaz vakitleri ve dini günler (Aralık)**
-Verinin bitmesine 30 gün kala uyarı çıkar.
-1. Diyanet sayfasından yıllık namaz vakitlerini ve dini günler listesini Excel olarak indir:
-   https://namazvakitleri.diyanet.gov.tr/tr-TR/17871/selcuklu-icin-namaz-vakti
-2. **Ayarlar > Excel yükle** (veya uyarıdaki **Excel yükle**) ile iki dosyayı birlikte seç. Dosya türü kendiliğinden tanınır.
-3. Konum adı Excel'in başlığından okunur (örneğin "Konya").
+**Resmî tatiller ve dini günler:** 2026-2032 arası bayramlar, arefeler ve kandiller uygulamanın içinde hazır (`js/data.js`), Excel yüklemek gerekmez. 2027-2030 kandilleri Hicri takvim hesabıyla üretildi ve `~` ile işaretlidir; 2033 ve sonrası da `~` ile tahmin edilir.
 
-İçine gömülü veri: Konya 2026 namaz vakitleri ve 2026 dini günler. Yeni yıl yüklenince eski yıllar korunur.
-
-**2. Akademik takvim (Temmuz-Ağustos)**
+**Akademik takvim (Temmuz-Ağustos)**
 Selçuk Üniversitesi yeni takvimi her yıl Temmuz-Ağustos'ta yayımlar. Haziran dışındaki aylarda, geçerli akademik yılın takvimi girilmemişse uyarı çıkar.
 1. Resmî takvim sayfasını aç: https://selcuk.edu.tr/birim/sayfa/5360/2026-2027-egitim-ogretim-yili-genel-akademik-takvimi-17940 (yeni yılın sayfası aynı yerden bulunur).
 2. **Ayarlar > Akademik takvimi gir / güncelle** ile yılı seç, tarihleri yaz (13 satır, başlangıç ve bitiş), **Kaydet**.
@@ -37,8 +30,7 @@ Selçuk Üniversitesi yeni takvimi her yıl Temmuz-Ağustos'ta yayımlar. Hazira
 
 İçine gömülü: Selçuk 2026-2027 genel (ön lisans / lisans) takvimi. Tıp, Diş Hekimliği, Hukuk, Veteriner, Hazırlık ve enstitülerin takvimi farklıdır; kendi takviminin tarihlerini aynı formdan girersin. Başka bir takvimden `.ics` dosyan varsa **Ayarlar > .ics yükle** ile de eklenir.
 
-**3. Resmî tatiller**
-Sabit tarihliler otomatik gelir. Bayramlar, yüklediğin dini günler dosyasından gelir. Köprü günü gibi idari izinleri **Ayarlar > Resmî tatil ekle** ile eklersin.
+**Köprü günü** gibi idari izinleri **Ayarlar > Resmî tatil ekle** ile eklersin.
 
 ## APK (uygulama kapalıyken de alarm)
 
@@ -59,11 +51,11 @@ Notlar:
 ## Özellikler
 
 - Gün, Hafta, Ay ve 3 Aylık (duvar takvimi) görünümleri; hafta numaraları
-- Namaz Gün görünümünün içinde: 5 vakit kendi renginde kart ve zaman bandı olarak görünür (Sabah mavi, Öğle sarı, İkindi turuncu, Akşam kırmızımsı, Yatsı mor). Her vakit için **Kıldım** / **Kaza kıldım** / **Geri al**, kalan süre, aylık özet ve seri. Hafta görünümünde de renkli bantlar ve işaretler var; Ay görünümünde renkli noktalar
-- Resmî tatiller (sabit tarihliler otomatik, bayramlar dini günler listesinden, yarım gün arefeler)
+- Katmanlar menüsü (takvimin üstünde sabit): Resmî tatil, Kandil ve dini gün, Akademik, Etkinlik, Görevler. Her katmanın rengi var, kutucuğa dokununca açılıp kapanır ve seçim hatırlanır. Aynı günde birden fazla katman varsa gün o kadar renge bölünür ve çakışma sayısı yazılır. Katmanı kapatmak yalnızca görünümü etkiler, alarmlar çalmaya devam eder
+- Resmî tatiller (sabit tarihliler otomatik, bayramlar ve kandiller 2026-2032 arası uygulamada hazır, yarım gün arefeler)
 - Etkinlikler: tekrar, hatırlatma, birden fazla renkli takvim, çok günlü etkinlik
 - Akademik takvim (ayrı renkli "Akademik" takvimi, sınav hatırlatmaları) ve .ics içe aktarma
-- Alarmlar: namaz vakti girince / önce / çıkmadan önce, etkinlik, toplantı, görev. Her kategori için ayrı ses (Huzur, Ney, Zil, Nota; hepsi kodla üretilmiş, telif yok), ertele, çalma süresi, ses seviyesi, titreşim ve alarm penceresi (namaz alarmında **Kıldım** düğmesi)
+- Alarmlar: etkinlik, toplantı, görev ve akademik takvim. Her kategori için ayrı ses (Huzur, Ney, Zil, Nota; hepsi kodla üretilmiş, telif yok), ertele, çalma süresi, ses seviyesi, titreşim ve alarm penceresi
 - Hızlı ekleme: `Yarın 15:00 Ali ile kahve`, `her hafta pazartesi 09:00 toplantı`, `12 Aralık doktor`
 - Yapılacaklar, alışveriş listeleri (miktar, kategori, alınanlar), notlar (renk, sabitleme, tarihe bağlama)
 - Koyu/açık tema, klavye kısayolları: `N` yeni etkinlik, `T` bugün, ok tuşları, `/` arama
@@ -72,15 +64,15 @@ Notlar:
 
 - Veriler cihazın tarayıcısında saklanır; cihazlar arasında eşitlenmez. **Ayarlar > Yedek indir** ile yedek al, başka cihazda **Yedeği yükle** ile geri yükle.
 - Web sürümünde (tarayıcı/PWA) alarmlar yalnızca uygulama açıkken çalar. Kapalıyken de çalması için aşağıdaki APK'yı kur.
-- Excel'de olmayan yıllar için bayram tarihleri Hicri takvim hesabıyla tahmin edilir ve `~` ile işaretlenir; Diyanet listesini yükleyince kesinleşir.
+- Gömülü verisi olmayan yıllarda bayram tarihleri Hicri takvim hesabıyla tahmin edilir ve `~` ile işaretlenir.
 
 ## Klasör yapısı
 
 ```
 index.html            sayfa
 css/app.css           görünüm
-js/data.js            gömülü Konya 2026 vakitleri ve dini günler
-js/core.js            tarih, depolama, tatiller, namaz mantığı, hızlı ekleme, Excel okuma
+js/data.js            gömülü dini günler (2026-2032)
+js/core.js            tarih, depolama, tatiller, alarmlar, hızlı ekleme
 js/views.js           görünümler ve paneller
 js/app.js             pencereler, ayarlar, olaylar, alarm penceresi
 js/sounds.js          alarm sesleri (kodla üretilir)
@@ -88,6 +80,6 @@ js/native.js          APK köprüsü (yalnızca Android uygulamasında çalış�
 tools/                ses üretimi, Android hazırlık betikleri
 package.json, capacitor.config.json   APK ayarları
 .github/workflows/    pages.yml (web), apk.yml (APK)
-vendor/               Excel okuyucu (SheetJS)
+vendor/               boş (eski Excel okuyucu kaldırıldı)
 sw.js, manifest...    çevrimdışı çalışma ve kurulum
 ```

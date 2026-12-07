@@ -1,7 +1,7 @@
 {
   "name": "Takvim",
   "short_name": "Takvim",
-  "description": "Takvim, namaz takibi, görevler, alışveriş listesi ve notlar",
+  "description": "Takvim, akademik takvim, görevler, alışveriş listesi ve notlar",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

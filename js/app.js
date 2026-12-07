@@ -140,46 +140,25 @@ function openName(title, cur, act, id) {
   openModal(`<h2>${esc(title)}</h2><label class="fld">Ad<input type="text" id="nm-text" value="${esc(cur)}" autocomplete="off" data-first data-enter="${act}" data-id="${id || ''}"></label><div class="acts"><button class="btn" data-act="closemodal">Vazgeç</button><button class="btn primary" data-act="${act}" data-id="${id || ''}">Tamam</button></div>`);
 }
 
-/* ---------- Vakit işaretleme penceresi ---------- */
-function openVakit(ds, k) {
-  const i = T.VAKITS.findIndex(x => x.k === k), now = new Date(), st = T.vakitState(ds, i, now), p = T.prayerDay(ds), v = T.VAKITS[i], dd = parseYmd(ds);
-  const win = p ? p.t[v.a] + (v.b != null ? ' – ' + p.t[v.b] : ' – imsak') : '';
-  const status = { k: 'Kıldım', z: 'Kaza kıldım', active: 'Vakit şu an devam ediyor', wait: 'Vakti henüz gelmedi', missed: 'Kılınmadı', old: 'Kayıt yok' }[st.st] || 'Veri yok';
-  const d = `data-d="${ds}" data-v="${k}"`;
-  let btns;
-  if (st.st === 'k' || st.st === 'z') btns = `<button class="btn" data-act="pm" ${d} data-s="">Geri al</button>`;
-  else if (st.st === 'wait' || st.st === 'nodata') btns = '';
-  else if (st.st === 'active') btns = `<button class="btn primary" data-act="pm" ${d} data-s="k">Kıldım</button>`;
-  else btns = `<button class="btn" data-act="pm" ${d} data-s="z">Kaza kıldım</button><button class="btn primary" data-act="pm" ${d} data-s="k">Kıldım</button>`;
-  openModal(`<div class="vkm v-${k}"><h2>${esc(T.vakitName(i, ds))} &middot; ${dd.getDate()} ${MONTHS[dd.getMonth()]}</h2><p class="vk-win">${win}${st.st === 'active' ? ' &middot; ' + fmtDur(st.w[1] - now) + ' kaldı' : ''}</p><p class="vk-st">${status}${st.mark ? ' (' + st.mark.t + ')' : ''}</p><div class="acts"><button class="btn" data-act="closemodal">Kapat</button>${btns}</div></div>`);
-}
-
 /* ---------- Ayarlar ---------- */
 function openSettings() {
   const old = $('#modal .mbox'), top = old ? old.scrollTop : 0, s = S.settings;
   const notif = 'Notification' in window ? ({ granted: 'izin verildi', denied: 'engellendi', default: 'izin istenmedi' }[Notification.permission] || '') : 'bu tarayıcıda yok';
   const cals = S.calendars.map(c => `<div class="calrow"><button class="colorbtn" style="--c:${c.color}" data-act="calcolor" data-id="${c.id}" aria-label="Rengi değiştir"></button><input type="text" value="${esc(c.name)}" data-calname="${c.id}" aria-label="Takvim adı"><label class="tgl" style="padding:0"><input type="checkbox" data-calvis="${c.id}"${c.visible ? ' checked' : ''}> Göster</label><button class="btn sm danger" data-act="caldel" data-id="${c.id}">Sil</button></div>`).join('');
   const hols = S.customHolidays.map(h => `<div class="hrow"><span>${esc(h.name)} &middot; ${A.fmtDMY(h.date)}${h.half ? ' (yarım gün)' : ''}</span><button class="btn sm danger" data-act="holdel" data-id="${h.id}">Sil</button></div>`).join('');
-  const years = [...T.relYears].sort().join(', ') || 'yok', al = s.alarm;
+  const al = s.alarm;
   const SNDOPT = cur => TakvimSounds.LIST.map(x => `<option value="${x.id}"${x.id === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
   openModal(`<h2>Ayarlar</h2>
 <h3>Görünüm</h3>
 <div class="grid2"><label class="fld">Tema<select data-set="theme">${opt([['auto', 'Otomatik'], ['light', 'Açık'], ['dark', 'Koyu']], s.theme)}</select></label><label class="fld">Hafta başlangıcı<select data-set="weekStart">${opt([[1, 'Pazartesi'], [0, 'Pazar']], s.weekStart)}</select></label></div>
 <label class="tgl"><input type="checkbox" data-set="weekNumbers"${s.weekNumbers ? ' checked' : ''}> Hafta numaralarını göster</label>
-<label class="tgl"><input type="checkbox" data-set="jumuah"${s.jumuah ? ' checked' : ''}> Cuma günü Öğle yerine "Cuma" yaz</label>
-<label class="fld">Namaz takibi başlangıç tarihi<input type="date" data-set="trackFrom" value="${s.trackFrom}"></label>
-<p class="empty">Bu tarihten önceki işaretsiz vakitler "kılınmadı" sayılmaz ve istatistiğe girmez.</p>
 <h3>Bildirim ve alarmlar</h3>
-<label class="tgl"><input type="checkbox" data-set="notifyVakit"${s.notifyVakit ? ' checked' : ''}> Namaz vakti alarmları</label>
-<div class="grid2"><label class="fld">Ne zaman<select data-al="vakitWhen">${opt([['at', 'Vakit girince'], ['before', 'Vakitten önce'], ['both', 'İkisi de']], al.vakitWhen)}</select></label><label class="fld">Kaç dakika önce<select data-al="vakitBefore" data-num="1">${opt([5, 10, 15, 20, 30].map(x => [x, x + ' dk']), al.vakitBefore)}</select></label></div>
-<label class="fld">Vakit çıkmadan uyar (kılmadıysam)<select data-al="vakitEndWarn" data-num="1">${opt([[0, 'Kapalı'], [15, 'Çıkmadan 15 dk önce'], [30, 'Çıkmadan 30 dk önce'], [45, 'Çıkmadan 45 dk önce']], al.vakitEndWarn)}</select></label>
-<div class="sndrow"><label class="fld">Namaz sesi<select data-al="vakitSound">${SNDOPT(al.vakitSound)}</select></label><button class="btn sm" data-act="snd" data-k="vakitSound">Dene</button></div>
-<label class="tgl"><input type="checkbox" data-set="notifyEvents"${s.notifyEvents ? ' checked' : ''}> Etkinlik, toplantı ve görev alarmları</label>
+<label class="tgl"><input type="checkbox" data-set="notifyEvents"${s.notifyEvents ? ' checked' : ''}> Etkinlik, toplantı, görev ve akademik takvim alarmları</label>
 <div class="sndrow"><label class="fld">Etkinlik ve toplantı sesi<select data-al="eventSound">${SNDOPT(al.eventSound)}</select></label><button class="btn sm" data-act="snd" data-k="eventSound">Dene</button></div>
 <div class="sndrow"><label class="fld">Görev sesi<select data-al="todoSound">${SNDOPT(al.todoSound)}</select></label><button class="btn sm" data-act="snd" data-k="todoSound">Dene</button></div>
 <div class="grid2"><label class="fld">Erteleme süresi<select data-al="snooze" data-num="1">${opt([5, 10, 15, 30].map(x => [x, x + ' dk']), al.snooze)}</select></label><label class="fld">Alarm çalma süresi<select data-al="ring" data-num="1">${opt([[10, '10 sn'], [30, '30 sn'], [60, '1 dk'], [120, '2 dk']], al.ring)}</select></label></div>
 <label class="fld">Ses seviyesi<input type="range" min="20" max="100" step="5" value="${Math.round(al.volume * 100)}" data-al="volume" data-pct="1"></label>
-<label class="tgl"><input type="checkbox" data-al="popup"${al.popup ? ' checked' : ''}> Alarm penceresi aç (Kıldım / Ertele / Kapat)</label>
+<label class="tgl"><input type="checkbox" data-al="popup"${al.popup ? ' checked' : ''}> Alarm penceresi aç (Ertele / Kapat)</label>
 <label class="tgl"><input type="checkbox" data-al="vibrate"${al.vibrate ? ' checked' : ''}> Titreşim</label>
 <p class="empty">${A.native ? 'Alarmlar uygulama kapalıyken de çalar: önümüzdeki 7 gün telefona kurulur ve uygulamayı her açışında yenilenir.' : 'Tarayıcıda alarmlar yalnızca uygulama açıkken çalar. Kapalıyken çalması için APK sürümünü kur. Tarayıcı bildirimi: ' + notif + '.'}</p>
 <div class="row" style="flex-wrap:wrap"><button class="btn" data-act="notifperm">${A.native ? 'Bildirim izni' : 'İzin iste'}</button>${A.native ? '<button class="btn" data-act="exactperm">Tam zamanlı alarm izni</button>' : ''}<button class="btn primary" data-act="testal">Test alarmı</button></div>
@@ -192,10 +171,8 @@ ${A.native ? '<p class="empty">Alarmlar geç veya hiç çalmazsa: Android Ayarla
 <h3>Akademik takvim</h3>
 <p class="empty">Kayıtlı yıllar: ${T.academicYears().join(', ') || 'yok'}. Selçuk her yıl Temmuz-Ağustos'ta yeni takvimi yayımlar: tarihleri bir kez girersin, sınavlara otomatik hatırlatma kurulur.</p>
 <div class="row" style="flex-wrap:wrap"><button class="btn primary" data-act="acad">Akademik takvimi gir / güncelle</button><a class="btn" href="${T.ACAD_LINK}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center">Selçuk sayfası</a></div>
-<h3>Namaz vakitleri ve dini günler</h3>
-<p class="empty">Namaz vakitleri: ${esc(T.city)}, ${T.range.min ? A.fmtDMY(T.range.min) + ' &ndash; ' + A.fmtDMY(T.range.max) : 'yok'}<br>Dini günler: ${years}</p>
-<p class="empty">Diyanet sayfasından indirdiğin Excel dosyalarını seç. Dosya türü kendiliğinden tanınır, aynı anda ikisini de seçebilirsin.</p>
-<div class="row"><button class="btn primary" data-act="xl">Excel yükle</button><a class="btn" href="${T.UPDATE_LINK}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center">Diyanet sayfası</a></div>
+<h3>Resmî tatiller ve dini günler</h3>
+<p class="empty">2026-2032 arası bayramlar, arefeler ve kandiller uygulamanın içinde hazır, güncelleme gerekmez. Tahmini olanlar (Hicri takvim hesabı) ~ ile işaretlidir.</p>
 <h3>Takvim dosyası (.ics)</h3>
 <p class="empty">Başka bir takvimden (Google, okul, kurum) aldığın .ics dosyasındaki etkinlikleri "İçe aktarılan" takvimine ekler.</p>
 <div class="row"><button class="btn" data-act="icsload">.ics yükle</button></div>
@@ -248,14 +225,13 @@ function notify(title, body, tag) {
   } catch (e) { /* sessiz */ }
 }
 A.alarmQ = [];
-const KIND_LABEL = { vakit: 'Namaz vakti', 'vakit-pre': 'Namaz vakti yaklaşıyor', 'vakit-end': 'Vakit çıkıyor', event: 'Etkinlik', todo: 'Görev' };
+const KIND_LABEL = { event: 'Etkinlik', todo: 'Görev' };
 function showAlarm(fresh) {
   const el = $('#alarm'), it = A.alarmQ[0], al = S.settings.alarm;
   if (!it) { el.classList.remove('open'); el.innerHTML = ''; Snd.stop(); return; }
-  const vk = it.vk && it.kind !== 'vakit-pre';
-  el.innerHTML = `<div class="albox al-${/^vakit/.test(it.kind) ? 'vakit' : it.kind}" role="alertdialog" aria-live="assertive">
+  el.innerHTML = `<div class="albox al-${it.kind}" role="alertdialog" aria-live="assertive">
 <div class="al-k">${KIND_LABEL[it.kind] || 'Alarm'}</div><h2>${esc(it.title)}</h2><p>${esc(it.body)}</p>${A.alarmQ.length > 1 ? `<p class="al-more">Bekleyen ${A.alarmQ.length - 1} alarm daha var</p>` : ''}
-<div class="al-acts">${vk ? '<button class="btn primary big" data-act="alk">Kıldım</button>' : ''}<button class="btn big" data-act="alsnz">${al.snooze} dk ertele</button><button class="btn big" data-act="alok">Kapat</button></div></div>`;
+<div class="al-acts"><button class="btn big" data-act="alsnz">${al.snooze} dk ertele</button><button class="btn big" data-act="alok">Kapat</button></div></div>`;
   el.classList.add('open');
   if (fresh) {
     if (!A.native) Snd.play(it.sound, al.volume, al.ring);
@@ -277,10 +253,6 @@ function tick() {
   const now = new Date(), ds = ymd(now);
   if (ds !== A.today) { A.today = ds; if (!typing()) A.renderAll(); }
   ring(T.dueReminders(now));
-  let redo = false;
-  document.querySelectorAll('[data-left]').forEach(el => { const l = +el.dataset.left - now; if (l <= 0) redo = true; else el.textContent = fmtDur(l) + ' kaldı'; });
-  document.querySelectorAll('[data-left-in]').forEach(el => { const l = +el.dataset.leftIn - now; if (l <= 0) redo = true; else el.textContent = fmtDur(l) + ' sonra'; });
-  if (redo && !typing() && !$('#modal').classList.contains('open')) A.renderAll();
   const nl = $('#nowline'); if (nl) nl.style.top = ((now.getHours() * 60 + now.getMinutes()) * 48 / 60) + 'px';
 }
 function schedSync() { if (A.native && A.nativeSync) A.nativeSync(); }
@@ -294,7 +266,7 @@ async function importFiles(files) {
         let c = S.calendars.find(x => x.id === 'ice');
         if (!c) { c = { id: 'ice', name: 'İçe aktarılan', color: T.PALETTE[5], visible: true }; S.calendars.push(c); }
         ok.push(T.importICS(await f.text(), c.id) + ' etkinlik içe aktarıldı (' + f.name + ').');
-      } else ok.push(T.importWorkbook(await f.arrayBuffer(), f.name).msg);
+      } else throw new Error('"' + f.name + '" desteklenmiyor. Yalnızca .ics dosyası yüklenir.');
     }
     catch (e) { bad.push(e.message || String(e)); }
   }
@@ -324,6 +296,7 @@ const ACT = {
     }
     if (U.sheet !== ds) A.sheetReset = true; U.sheet = ds; A.renderAll();
   },
+  layer(el) { T.setLayer(el.dataset.id, !T.layerOn(el.dataset.id)); A.renderAll(); },
   sheetclose() { U.sheet = null; A.renderSheet(); },
   sheetprev() { U.sheet = ymd(addDays(parseYmd(U.sheet), -1)); U.sel = U.sheet; A.sheetReset = true; A.renderAll(); },
   sheetnext() { U.sheet = ymd(addDays(parseYmd(U.sheet), 1)); U.sel = U.sheet; A.sheetReset = true; A.renderAll(); },
@@ -340,18 +313,8 @@ const ACT = {
   closemodal() { closeModal(); },
   confirmok() { const f = A._confirm; closeModal(); if (f) f(); },
   settings() { openSettings(); },
-  xl() { $('#xl').click(); },
   bkload() { $('#bk').click(); },
   bnclose() { try { localStorage.setItem('takvim.bn', ymd(new Date())); } catch (e) { /* sessiz */ } A.renderBanner(); },
-  pm(el) {
-    const { d, v, s } = el.dataset, i = T.VAKITS.findIndex(x => x.k === v);
-    if (s && T.vakitState(d, i, new Date()).st === 'wait') return;
-    T.setMark(d, v, s || null);
-    if ($('#modal .vkm')) closeModal();
-    rr();
-  },
-  vk(el) { openVakit(el.dataset.d, el.dataset.v); },
-  gotoday() { const n = new Date(); U.view = 'gun'; S.settings.view = 'gun'; U.cur = n; U.sel = ymd(n); U.tab = 'takvim'; U.sheet = null; U.scroll = null; T.save(); A.renderAll(); },
   /* görevler */
   tdt(el) { const t = S.todos.find(x => x.id === el.dataset.id); if (t) { t.done = !t.done; delete t.sample; T.save(); rr(); } },
   tdedit(el) { openTodo(el.dataset.id); },
@@ -417,11 +380,6 @@ const ACT = {
   icsload() { const x = $('#xl'); x.click(); },
   snd(el) { const k = el.dataset.k, al = S.settings.alarm; Snd.play(al[k], al.volume, 0); },
   testal() { const al = S.settings.alarm; closeModal(); A.alarmQ = []; ring([{ kind: 'event', sound: al.eventSound, title: 'Test alarmı', body: 'Ses, bildirim ve alarm penceresi böyle görünür.', tag: 'test|' + Date.now() }]); },
-  alk() {
-    const it = A.alarmQ[0];
-    if (it && it.vk) { const i = T.VAKITS.findIndex(x => x.k === it.vk.k); if (T.vakitState(it.vk.ds, i, new Date()).st !== 'wait') { T.setMark(it.vk.ds, it.vk.k, 'k'); rr(); schedSync(); } }
-    nextAlarm();
-  },
   alsnz() { const it = A.alarmQ[0]; if (it) { T.snooze(it, S.settings.alarm.snooze); toast(S.settings.alarm.snooze + ' dakika sonra tekrar hatırlatılacak.'); schedSync(); } nextAlarm(); },
   alok() { nextAlarm(); },
   bkdl() { download('takvim-yedek-' + ymd(new Date()) + '.json', T.exportJSON()); },
@@ -468,7 +426,7 @@ document.addEventListener('change', e => {
     if (k === 'theme') applyTheme();
     A.renderAll();
     schedSync();
-    if (k === 'notifyVakit' && v && !A.native && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(() => openSettings()).catch(() => { /* sessiz */ });
+    if (k === 'notifyEvents' && v && !A.native && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(() => openSettings()).catch(() => { /* sessiz */ });
     return;
   }
   if (el.dataset.acyear) { openAcademic(el.value); return; }
@@ -476,7 +434,7 @@ document.addEventListener('change', e => {
     const k = el.dataset.al; let v = el.type === 'checkbox' ? el.checked : el.value;
     if (el.dataset.pct) v = Math.max(0.2, Math.min(1, +v / 100)); else if (el.dataset.num) v = +v;
     S.settings.alarm[k] = v; T.save(); schedSync();
-    if (k === 'volume') Snd.play(S.settings.alarm.vakitSound, v, 0);
+    if (k === 'volume') Snd.play(S.settings.alarm.eventSound, v, 0);
     return;
   }
   if (el.dataset.calname) { const c = S.calendars.find(x => x.id === el.dataset.calname); if (c && el.value.trim()) { c.name = el.value.trim(); T.save(); A.renderAll(); } return; }

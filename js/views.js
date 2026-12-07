@@ -6,6 +6,34 @@ const A = window.A = {};
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 A.$ = $; A.esc = esc;
+/* ---------- Katmanlar: görünümde açık olanlar ---------- */
+const LI = ds => { const i = T.dayInfo(ds); return { hol: T.layerOn('r') ? i.hol : [], rel: T.layerOn('d') ? i.rel : [] }; };
+const EV = ds => T.eventsOn(ds).filter(o => T.layerOn(o.ev.ac ? 'a' : 'e'));
+const TD = ds => T.layerOn('t') ? T.todosOn(ds) : [];
+const hasC = ds => EV(ds).length + TD(ds).length + T.notesOn(ds).length > 0;
+const LCOL = {}; T.LAYERS.forEach(l => { LCOL[l.id] = l.color; });
+function layersOf(ds) {
+  const i = LI(ds), u = [];
+  if (i.hol.length) u.push('r');
+  if (i.rel.length) u.push('d');
+  const evs = EV(ds);
+  if (evs.some(o => o.ev.ac)) u.push('a');
+  if (evs.some(o => !o.ev.ac)) u.push('e');
+  if (TD(ds).length) u.push('t');
+  return u;
+}
+// Günün dolu katmanları kadar eşit şerit; çakışma varsa sayı rozeti
+const stripes = (ds, badge) => {
+  const u = layersOf(ds);
+  if (!u.length) return '';
+  return `<div class="lay" aria-hidden="true">${u.map(id => `<i style="--lc:${LCOL[id]}"></i>`).join('')}</div>` + (badge && u.length > 1 ? `<span class="lk" aria-hidden="true">${u.length}</span>` : '');
+};
+A.renderLayers = function () {
+  const el = $('#layers');
+  if (!el) return;
+  el.innerHTML = '<span class="ltt">Katmanlar</span>' + T.LAYERS.map(l => { const on = T.layerOn(l.id); return `<button class="lyr${on ? '' : ' off'}" data-act="layer" data-id="${l.id}" aria-pressed="${on}"><i style="--lc:${l.color}"></i>${l.name}</button>`; }).join('');
+};
+
 const U = A.U = { view: S.settings.view || 'ay', cur: new Date(), sel: ymd(new Date()), tab: 'takvim', sideTab: 'gundem', sheet: null, listId: S.lists[0] && S.lists[0].id, scroll: null };
 const ws = () => S.settings.weekStart;
 const startOfWeek = A.startOfWeek = d => addDays(d, -((d.getDay() - ws() + 7) % 7));
@@ -27,9 +55,9 @@ A.renderMini = function () {
   for (let w = 0; w < 6; w++) {
     if (wn) h += `<span class="wk">${isoWeek(addDays(start, w * 7 + (ws() === 0 ? 1 : 0)))}</span>`;
     for (let d = 0; d < 7; d++) {
-      const dt = addDays(start, w * 7 + d), ds = ymd(dt), info = T.dayInfo(ds);
+      const dt = addDays(start, w * 7 + d), ds = ymd(dt), info = LI(ds);
       const cls = ['d', dt.getMonth() !== m ? 'o' : '', dt.getDay() === 0 ? 'sun' : '', info.hol.some(x => !x.half) ? 'hol' : '', ds === today ? 't' : '', ds === U.sel ? 's' : ''].filter(Boolean).join(' ');
-      const dot = T.hasContent(ds) ? '<i></i>' : (info.rel.length ? '<i class="g"></i>' : '');
+      const dot = hasC(ds) ? '<i></i>' : (info.rel.length ? '<i class="g"></i>' : '');
       h += `<button class="${cls}" data-act="pick" data-d="${ds}" aria-label="${dt.getDate()} ${MONTHS[dt.getMonth()]}">${dt.getDate()}${dot}</button>`;
     }
   }
@@ -54,59 +82,14 @@ const evRow = A.evRow = (o, ds) => {
   const c = T.calOf(o.ev.calId).color;
   return `<div class="ag-ev" data-act="ev" data-id="${o.ev.id}" data-d="${o.occ || ds}" style="--c:${c}"><span class="t">${o.allDay ? 'tüm gün' : fromMin(o.sm)}</span><span class="ti">${esc(o.ev.title)}</span>${o.ev.loc ? `<small>${esc(o.ev.loc)}</small>` : ''}</div>`;
 };
-const holRows = info => info.hol.map(x => `<div class="ag-hol"${x.approx ? ' title="Tahmini tarih, Diyanet teyidi bekleniyor"' : ''}>${esc(x.name)}${x.half ? ' (yarım gün)' : ''}${x.approx ? ' ~' : ''}</div>`).join('') +
+const holRows = info => info.hol.map(x => `<div class="ag-hol"${x.approx ? ' title="Tahmini tarih (Hicri hesap)"' : ''}>${esc(x.name)}${x.half ? ' (yarım gün)' : ''}${x.approx ? ' ~' : ''}</div>`).join('') +
   info.rel.map(x => `<div class="ag-rel"${x.approx ? ' title="Tahmini tarih"' : ''}>${esc(x.name)}${x.approx ? ' ~' : ''}</div>`).join('');
 const noteCard = A.noteCard = n => `<div class="ncard nc-${n.color || 'gray'}" role="button" tabindex="0" data-act="noteopen" data-id="${n.id}"><h4><span>${esc(n.title || '(başlıksız)')}</span>${n.pinned ? '<small>Sabit</small>' : ''}</h4>${n.body ? `<p>${linkify(n.body)}</p>` : ''}${n.date ? `<small>${fmtShort(n.date)}</small>` : ''}</div>`;
 
-// Namaz kartı (her vakit kendi renginde)
-function vcard(ds, i, now, label) {
-  const p = T.prayerDay(ds), v = T.VAKITS[i], st = T.vakitState(ds, i, now);
-  const name = label || T.vakitName(i, ds);
-  const start = p ? p.t[v.a] : '--:--', end = p && v.b != null ? p.t[v.b] : null;
-  const d = `data-d="${ds}" data-v="${v.k}"`;
-  let act;
-  switch (st.st) {
-    case 'k': act = `<button class="done-pill" data-act="pm" ${d} data-s="" aria-label="${esc(name)} işaretini geri al">&#10003; Kıldım<small>${st.mark.t}</small></button>`; break;
-    case 'z': act = `<button class="done-pill z" data-act="pm" ${d} data-s="" aria-label="${esc(name)} işaretini geri al">&#10003; Kaza kıldım<small>${st.mark.t}</small></button>`; break;
-    case 'active': act = `<button class="btn primary sm" data-act="pm" ${d} data-s="k">Kıldım</button><span class="left" data-left="${st.w[1].getTime()}">${fmtDur(st.w[1] - now)} kaldı</span>`; break;
-    case 'missed': act = `<span class="status bad">Kılınmadı</span><button class="btn sm" data-act="pm" ${d} data-s="z">Kaza kıldım</button><button class="btn sm" data-act="pm" ${d} data-s="k">Kıldım</button>`; break;
-    case 'old': act = `<span class="status">Kayıt yok</span><button class="btn sm" data-act="pm" ${d} data-s="z">Kaza kıldım</button><button class="btn sm" data-act="pm" ${d} data-s="k">Kıldım</button>`; break;
-    case 'wait': act = '<span class="status">Vakti gelmedi</span>'; break;
-    default: act = '<span class="status">Veri yok</span>';
-  }
-  return `<div class="vcard v-${v.k} pr-${st.st}"><div class="vc-h"><span class="pname">${esc(name)}</span><span class="ptime">${start}</span>${end ? `<span class="pend">&rarr; ${end}</span>` : ''}</div><div class="vc-a">${act}</div></div>`;
-}
-A.vcards = function (ds, grid) {
-  const now = new Date();
-  let h = `<div class="vcards${grid ? ' grid' : ''}">`;
-  for (let i = 0; i < 5; i++) h += vcard(ds, i, now);
-  return h + '</div>';
-};
-A.prayerRows = function (ds) {
-  const p = T.prayerDay(ds);
-  if (!p) return '<p class="empty">Bu gün için namaz vakti verisi yok. Ayarlar bölümünden Excel yükleyebilirsin.</p>';
-  return `<p class="empty">İmsak ${p.t[0]} &middot; Güneş ${p.t[1]}</p>` + A.vcards(ds, false);
-};
-const dots = ds => T.dayDots(ds).map((s, i) => `<span class="pd pd-${s} v-${T.VAKITS[i].k}"></span>`).join('');
-
 /* ---------- Paneller ---------- */
-function vakitStrip() {
-  const now = new Date(), ds = ymd(now), p = T.prayerDay(ds);
-  if (!p) return '';
-  const cur = T.nowVakit(now);
-  let h = '';
-  if (cur) {
-    const st = T.vakitState(cur.ds, cur.i, now), name = (cur.ds !== ds ? 'Dünün ' : '') + T.vakitName(cur.i, cur.ds), d = `data-d="${cur.ds}" data-v="${T.VAKITS[cur.i].k}"`;
-    h += `<div class="vnow v-${T.VAKITS[cur.i].k}"><div><small>Şu an</small><b>${esc(name)}</b><span class="left" data-left="${cur.w[1].getTime()}">${fmtDur(cur.left)} kaldı</span></div>${st.st === 'k' || st.st === 'z' ? `<button class="done-pill${st.st === 'z' ? ' z' : ''}" data-act="pm" ${d} data-s="">&#10003; ${st.st === 'z' ? 'Kaza' : 'Kıldım'}</button>` : `<button class="btn primary sm" data-act="pm" ${d} data-s="k">Kıldım</button>`}</div>`;
-  } else {
-    const nxt = T.nextVakit(now);
-    if (nxt) h += `<div class="vnow v-${T.VAKITS[nxt.i].k}"><div><small>Sıradaki vakit</small><b>${esc(T.vakitName(nxt.i, nxt.ds))} ${T.prayerDay(nxt.ds).t[T.VAKITS[nxt.i].a]}</b><span class="left" data-left-in="${nxt.w[0].getTime()}">${fmtDur(nxt.in)} sonra</span></div></div>`;
-  }
-  return h + '<div class="vstrip" data-act="gotoday" title="Bugünün Gün görünümüne git">' + T.VAKITS.map((v, i) => `<div class="v-${v.k}${cur && cur.ds === ds && cur.i === i ? ' on' : ''}">${T.vakitName(i, ds)}<b>${p.t[v.a]}</b></div>`).join('') + '</div>';
-}
 function pGundem() {
   const now = new Date(), today = ymd(now);
-  let h = vakitStrip();
+  let h = '';
   const od = T.overdue(today);
   if (od.length) h += `<div class="sec"><h3 class="red">Geciken görevler</h3>${od.map(todoRow).join('')}</div>`;
   for (const d of T.agenda(now, 21)) {
@@ -164,14 +147,14 @@ A.renderPanel = function () {
 
 /* ---------- Ana görünümler ---------- */
 function chipsFor(ds, opt) {
-  const info = T.dayInfo(ds), out = [];
+  const info = LI(ds), out = [];
   for (const x of info.hol) out.push({ c: 'hol', h: `<div class="chip hol"${x.approx ? ' title="Tahmini tarih"' : ''}>${esc(x.name)}${x.half ? ' ½' : ''}${x.approx ? ' ~' : ''}</div>`, dot: 'var(--red)' });
   for (const x of info.rel) out.push({ c: 'rel', h: `<div class="chip rel">${esc(x.name)}</div>`, dot: 'var(--gold)' });
-  for (const o of T.eventsOn(ds)) {
+  for (const o of EV(ds)) {
     const c = T.calOf(o.ev.calId).color;
     out.push({ c: 'ev', h: `<div class="chip ev" data-act="ev" data-id="${o.ev.id}" data-d="${o.occ}" style="--c:${c}">${o.allDay ? '' : '<i>' + fromMin(o.sm) + '</i>'}${esc(o.ev.title)}</div>`, dot: c });
   }
-  for (const t of T.todosOn(ds)) out.push({ c: 'td', h: `<div class="chip td${t.done ? ' done' : ''}" data-act="tdt" data-id="${t.id}" title="Görev: işaretlemek için dokun">${t.done ? '&#9745;' : '&#9744;'} ${esc(t.title)}</div>`, dot: 'var(--muted)' });
+  for (const t of TD(ds)) out.push({ c: 'td', h: `<div class="chip td${t.done ? ' done' : ''}" data-act="tdt" data-id="${t.id}" title="Görev: işaretlemek için dokun">${t.done ? '&#9745;' : '&#9744;'} ${esc(t.title)}</div>`, dot: 'var(--muted)' });
   return out;
 }
 function viewAy() {
@@ -184,16 +167,16 @@ function viewAy() {
   for (let w = 0; w < rows; w++) {
     h += '<div class="mv-week">' + (wn ? `<span class="wnum">${isoWeek(addDays(start, w * 7 + (ws() === 0 ? 1 : 0)))}</span>` : '');
     for (let d = 0; d < 7; d++) {
-      const dt = addDays(start, w * 7 + d), ds = ymd(dt), info = T.dayInfo(ds);
+      const dt = addDays(start, w * 7 + d), ds = ymd(dt), info = LI(ds);
       const ch = chipsFor(ds), cls = ['cell', dt.getMonth() !== m ? 'o' : '', dt.getDay() === 0 || dt.getDay() === 6 ? 'wk' : '', dt.getDay() === 0 ? 'sun' : '', info.hol.some(x => !x.half) ? 'hol' : '', ds === today ? 't' : '', ds === U.sel ? 's' : ''].filter(Boolean).join(' ');
-      h += `<div class="${cls}" data-act="day" data-d="${ds}"><span class="num">${dt.getDate() === 1 ? dt.getDate() + ' ' + MONTHS[dt.getMonth()].slice(0, 3) : dt.getDate()}</span><div class="chips">${ch.slice(0, 3).map(x => x.h).join('')}${ch.length > 3 ? `<div class="more">+${ch.length - 3} daha</div>` : ''}</div><div class="mdots">${ch.slice(0, 4).map(x => `<s style="--c:${x.dot}"></s>`).join('')}</div><span class="pdots">${dots(ds)}</span></div>`;
+      h += `<div class="${cls}" data-act="day" data-d="${ds}">${stripes(ds, true)}<span class="num">${dt.getDate() === 1 ? dt.getDate() + ' ' + MONTHS[dt.getMonth()].slice(0, 3) : dt.getDate()}</span><div class="chips">${ch.slice(0, 3).map(x => x.h).join('')}${ch.length > 3 ? `<div class="more">+${ch.length - 3} daha</div>` : ''}</div><div class="mdots">${ch.slice(0, 4).map(x => `<s style="--c:${x.dot}"></s>`).join('')}</div></div>`;
     }
     h += '</div>';
   }
   h += '</div></div>';
   if (A.isMobile()) {
     const ds = U.sel, d = parseYmd(ds);
-    h += `<div class="mday" id="mday"><div class="mday-h"><h2>${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}</h2><small>${esc(T.hicri(ds))}</small></div>${A.dayBody(ds, 'md')}</div>`;
+    h += `<div class="mday" id="mday"><div class="mday-h"><h2>${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}</h2></div>${A.dayBody(ds, 'md')}</div>`;
   }
   return h;
 }
@@ -211,12 +194,12 @@ function viewGrid(days) {
   const n = days.length, today = ymd(new Date()), now = new Date();
   let head = '', all = '', body = '';
   for (const d of days) {
-    const ds = ymd(d), info = T.dayInfo(ds);
-    head += `<div class="${[d.getDay() === 0 ? 'sun' : '', ds === today ? 't' : '', info.hol.some(x => !x.half) ? 'hol' : ''].join(' ')}"><span class="dow">${n === 1 ? DAYS[d.getDay()] : DAYS_S[d.getDay()]}</span><span class="dnum" data-act="day" data-d="${ds}">${d.getDate()}</span></div>`;
+    const ds = ymd(d), info = LI(ds);
+    head += `<div class="${[d.getDay() === 0 ? 'sun' : '', ds === today ? 't' : '', info.hol.some(x => !x.half) ? 'hol' : ''].join(' ')}">${stripes(ds, false)}<span class="dow">${n === 1 ? DAYS[d.getDay()] : DAYS_S[d.getDay()]}</span><span class="dnum" data-act="day" data-d="${ds}">${d.getDate()}</span></div>`;
     let ac = '';
     for (const x of info.hol) ac += `<div class="chip hol">${esc(x.name)}${x.half ? ' ½' : ''}</div>`;
     for (const x of info.rel) ac += `<div class="chip rel">${esc(x.name)}</div>`;
-    const evs = T.eventsOn(ds), tds = T.todosOn(ds);
+    const evs = EV(ds), tds = TD(ds);
     for (const o of evs) if (o.allDay) ac += `<div class="chip ev" data-act="ev" data-id="${o.ev.id}" data-d="${o.occ}" style="--c:${T.calOf(o.ev.calId).color}">${esc(o.ev.title)}</div>`;
     for (const t of tds) if (!t.time) ac += `<div class="chip td${t.done ? ' done' : ''}" data-act="tdt" data-id="${t.id}">${t.done ? '&#9745;' : '&#9744;'} ${esc(t.title)}</div>`;
     all += `<div>${ac}</div>`;
@@ -225,32 +208,17 @@ function viewGrid(days) {
     for (const t of tds) if (t.time) items.push({ k: 'td', t, sm: toMin(t.time), em: toMin(t.time) + 30 });
     layoutCols(items);
     let col = '';
-    const p = T.prayerDay(ds);
-    let vchips = '';
-    if (p) {
-      if (T.prayerDay(ymd(addDays(d, -1)))) col += `<div class="tg-vb v-yatsi" style="top:0;height:${toMin(p.t[0]) * HH / 60}px"></div>`;
-      for (let i = 0; i < 5; i++) {
-        const v = T.VAKITS[i], s0 = toMin(p.t[v.a]), e0 = v.b != null ? toMin(p.t[v.b]) : 1440, vs = T.vakitState(ds, i, now).st, nm = T.vakitName(i, ds);
-        col += `<div class="tg-vb v-${v.k}" style="top:${s0 * HH / 60}px;height:${(e0 - s0) * HH / 60}px"></div>`;
-        vchips += `<button class="tg-vl v-${v.k} st-${vs}" data-act="vk" data-d="${ds}" data-v="${v.k}" style="top:${s0 * HH / 60 + 2}px" aria-label="${esc(nm)} ${p.t[v.a]}, işaretle">${esc(nm)}${vs === 'k' ? ' &#10003;' : vs === 'z' ? ' &#10003;K' : vs === 'missed' ? ' !' : ''}</button>`;
-      }
-    }
     for (const it of items) {
       const top = it.sm * HH / 60, ht = Math.max(22, (it.em - it.sm) * HH / 60 - 2), st = `top:${top}px;height:${ht}px;left:calc(${it.col / it.n * 100}% + 1px);width:calc(${100 / it.n}% - 3px)`;
       if (it.k === 'ev') { const o = it.o; col += `<div class="tg-ev" data-act="ev" data-id="${o.ev.id}" data-d="${o.occ}" style="${st};--c:${T.calOf(o.ev.calId).color}"><b>${esc(o.ev.title)}</b><small>${fromMin(o.sm)}&ndash;${fromMin(o.em >= 1440 ? 1439 : o.em)}${o.ev.loc ? ' &middot; ' + esc(o.ev.loc) : ''}</small></div>`; }
       else col += `<div class="tg-ev td" data-act="tdt" data-id="${it.t.id}" style="${st}"><b>${it.t.done ? '&#9745;' : '&#9744;'} ${esc(it.t.title)}</b></div>`;
     }
-    col += vchips;
     if (ds === today) col += `<div class="tg-now" id="nowline" style="top:${(now.getHours() * 60 + now.getMinutes()) * HH / 60}px"></div>`;
     body += `<div class="tg-col${d.getDay() === 0 || d.getDay() === 6 ? ' wk' : ''}" data-act="slot" data-d="${ds}">${col}</div>`;
   }
   let hours = '';
   for (let i = 1; i < 24; i++) hours += `<span style="top:${i * HH}px">${pad(i)}:00</span>`;
   const tg = `<div class="tg" style="--n:${n}"><div class="tg-row tg-head"><div></div>${head}</div><div class="tg-row tg-all"><div>tüm gün</div>${all}</div><div class="tg-scroll" id="tgs"><div class="tg-body"><div class="tg-hours">${hours}</div>${body}</div></div></div>`;
-  if (n === 1 && T.prayerDay(ymd(days[0]))) {
-    const d0 = days[0], st = T.monthStats(d0.getFullYear(), d0.getMonth(), now), tot = st.tot || 1;
-    return `<div class="gv">${A.vcards(ymd(d0), true)}<div class="vsum"><b>${MONTHS[d0.getMonth()]}</b><span><i class="k"></i>${st.k} kılınan</span><span><i class="z"></i>${st.z} kaza</span><span><i class="m"></i>${st.miss} kılınmayan</span><span>Seri: ${T.streak(now)} gün</span><span>Zamanında: %${st.rate}</span><div class="bar3" role="img" aria-label="Zamanında oran yüzde ${st.rate}"><i class="k" style="width:${st.k / tot * 100}%"></i><i class="z" style="width:${st.z / tot * 100}%"></i><i class="m" style="width:${st.miss / tot * 100}%"></i></div></div>${tg}</div>`;
-  }
   return tg;
 }
 
@@ -265,11 +233,10 @@ function wcMonth(first) {
     for (let d = 0; d < 7; d++) {
       const dt = addDays(start, w * 7 + d);
       if (dt.getMonth() !== m) { h += '<span class="wd empty"></span>'; continue; }
-      const ds = ymd(dt), info = T.dayInfo(ds), hol = info.hol.some(x => !x.half);
+      const ds = ymd(dt), info = LI(ds), hol = info.hol.some(x => !x.half);
       const names = info.hol.concat(info.rel).map(x => x.name).join(', ');
       const cls = ['wd', dt.getDay() === 6 ? 'sat' : '', dt.getDay() === 0 ? 'sun' : '', hol ? 'hol' : '', ds === today ? 't' : ''].filter(Boolean).join(' ');
-      const mk = (T.hasContent(ds) ? '<s></s>' : '') + (info.rel.length ? '<s class="g"></s>' : '');
-      h += `<button class="${cls}" data-act="day" data-d="${ds}"${names ? ` title="${esc(names)}"` : ''} aria-label="${dt.getDate()} ${MONTHS[m]}${names ? ', ' + esc(names) : ''}"><b>${dt.getDate()}</b><span class="mk">${mk}</span></button>`;
+            h += `<button class="${cls}" data-act="day" data-d="${ds}"${names ? ` title="${esc(names)}"` : ''} aria-label="${dt.getDate()} ${MONTHS[m]}${names ? ', ' + esc(names) : ''}">${stripes(ds, false)}<b>${dt.getDate()}</b></button>`;
     }
     h += '</div>';
   }
@@ -315,15 +282,14 @@ A.renderMain = function () {
 };
 
 /* ---------- Gün çekmecesi ---------- */
-/* Bir günün ayrıntıları: tatil, namaz, etkinlik, görev, not (çekmecede ve telefondaki ay görünümünde) */
+/* Bir günün ayrıntıları: tatil, etkinlik, görev, not (çekmecede ve telefondaki ay görünümünde) */
 A.dayBody = function (ds, pfx) {
-  const info = T.dayInfo(ds);
+  const info = LI(ds);
   let h = '';
   const badges = info.hol.map(x => `<span class="badge hol">${x.half ? 'Yarım gün tatil: ' : 'Resmî tatil: '}${esc(x.name)}${x.approx ? ' ~' : ''}</span>`).concat(info.rel.map(x => `<span class="badge rel">${esc(x.name)}${x.approx ? ' ~' : ''}</span>`));
   if (badges.length) h += `<div class="badges">${badges.join('')}</div>`;
-  if (info.hol.concat(info.rel).some(x => x.approx)) h += '<p class="empty">~ işaretli tarihler Hicri takvim hesabıyla tahmin edildi. Diyanet listesini yükleyince kesinleşir.</p>';
-  h += `<div class="sec"><h3>Namaz</h3>${A.prayerRows(ds)}</div>`;
-  const evs = T.eventsOn(ds), tds = T.todosOn(ds), nts = T.notesOn(ds);
+  if (info.hol.concat(info.rel).some(x => x.approx)) h += '<p class="empty">~ işaretli tarihler Hicri takvim hesabıyla tahmin edildi.</p>';
+  const evs = EV(ds), tds = TD(ds), nts = T.notesOn(ds);
   h += `<div class="sec"><h3>Etkinlikler<button data-act="newev" data-d="${ds}">+ Ekle</button></h3>${evs.length ? evs.map(o => evRow(o, ds)).join('') : '<p class="empty">Etkinlik yok.</p>'}</div>`;
   h += `<div class="sec"><h3>Görevler</h3>${tds.map(todoRow).join('')}<div class="row" style="margin-top:8px"><input type="text" id="${pfx}-td" data-enter="shtdadd" data-d="${ds}" data-inp="${pfx}-td" placeholder="Bu güne görev ekle" aria-label="Bu güne görev ekle" autocomplete="off"><button class="btn" data-act="shtdadd" data-d="${ds}" data-inp="${pfx}-td">Ekle</button></div></div>`;
   h += `<div class="sec"><h3>Notlar<button data-act="notenew" data-d="${ds}">+ Ekle</button></h3>${nts.length ? nts.map(noteCard).join('') : '<p class="empty">Bu güne bağlı not yok.</p>'}</div>`;
@@ -334,9 +300,9 @@ A.isMobile = () => window.matchMedia && matchMedia('(max-width:859px)').matches;
 A.renderSheet = function () {
   const el = $('#sheet'), sc = $('#scrim');
   if (!U.sheet) { el.classList.remove('open'); sc.classList.remove('open'); return; }
-  const ds = U.sheet, d = parseYmd(ds), info = T.dayInfo(ds);
+  const ds = U.sheet, d = parseYmd(ds), info = LI(ds);
   let h = `<div class="sh-h"><h2>${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}</h2><button class="btn ico" data-act="sheetprev" aria-label="Önceki gün">&#8249;</button><button class="btn ico" data-act="sheetnext" aria-label="Sonraki gün">&#8250;</button><button class="btn ico" data-act="sheetclose" aria-label="Kapat">&times;</button></div>`;
-  h += `<div class="sh-sub">${T.hicri(ds) ? esc(T.hicri(ds)) + ' &middot; ' : ''}Hafta ${isoWeek(d)}</div>`;
+  h += `<div class="sh-sub">Hafta ${isoWeek(d)}</div>`;
   h += A.dayBody(ds, 'sh');
   const wasOpen = el.classList.contains('open');
   el.innerHTML = h;
@@ -351,17 +317,7 @@ A.renderBanner = function () {
   try { dismissed = localStorage.getItem('takvim.bn') || ''; } catch (e) { /* sessiz */ }
   const now = new Date(), today = ymd(now);
   if (dismissed === today) { el.innerHTML = ''; return; }
-  const out = [], msgs = [], max = T.range.max;
-  if (!max) msgs.push('Namaz vakti verisi yok.');
-  else {
-    const left = diffDays(parseYmd(max), now);
-    if (left < 0) msgs.push(`Namaz vakitleri ${fmtDMY(max)} tarihinde bitti.`);
-    else if (left <= 30) msgs.push(`Namaz vakitleri ${fmtDMY(max)} tarihinde bitiyor (${left} gün kaldı).`);
-  }
-  const y = now.getFullYear();
-  if (!T.relYears.has(String(y))) msgs.push(`${y} dini günleri yüklenmedi, tarihler tahmini gösteriliyor.`);
-  else if (now.getMonth() === 11 && !T.relYears.has(String(y + 1))) msgs.push(`${y + 1} dini günleri henüz yüklenmedi, bayramlar tahmini gösteriliyor.`);
-  if (msgs.length) out.push(`<div class="banner"><div class="grow"><b>Güncelleme zamanı.</b> ${msgs.join(' ')} <a href="${T.UPDATE_LINK}" target="_blank" rel="noopener noreferrer">Diyanet sayfasını aç</a>, yeni Excel dosyalarını indirip yükle.</div><button class="btn primary sm" data-act="xl">Excel yükle</button><button class="btn sm" data-act="bnclose">Bugünlük kapat</button></div>`);
+  const out = [];
   // Akademik yıl: Haziran dışında, geçerli akademik yılın takvimi girilmemişse hatırlat
   const ak = T.acadYearNow(now);
   if (!(S.academic || {})[ak] && now.getMonth() !== 5) out.push(`<div class="banner"><div class="grow"><b>Akademik takvim.</b> ${ak} akademik takvimi henüz girilmedi. <a href="${T.ACAD_LINK}" target="_blank" rel="noopener noreferrer">Selçuk sayfasını aç</a>, tarihleri forma gir.</div><button class="btn primary sm" data-act="acad">Takvimi gir</button><button class="btn sm" data-act="bnclose">Bugünlük kapat</button></div>`);
@@ -369,6 +325,6 @@ A.renderBanner = function () {
 };
 
 A.renderAll = function () {
-  A.renderTabs(); A.renderMini(); A.renderPanel(); A.renderMain(); A.renderBanner(); A.renderSheet();
+  A.renderTabs(); A.renderLayers(); A.renderMini(); A.renderPanel(); A.renderMain(); A.renderBanner(); A.renderSheet();
 };
 })();

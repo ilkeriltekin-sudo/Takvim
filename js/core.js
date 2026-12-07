@@ -1,4 +1,4 @@
-/* Takvim - çekirdek mantık: tarih, depolama, tatiller, namaz, hızlı ekleme, Excel içe aktarma */
+/* Takvim - çekirdek mantık: tarih, depolama, tatiller, alarmlar, hızlı ekleme */
 (function () {
 'use strict';
 const T = window.T = {};
@@ -29,10 +29,8 @@ Object.assign(T, { pad, ymd, parseYmd, addDays, diffDays, MONTHS, DAYS, DAYS_S, 
 const KEY = 'takvim.v1';
 const PALETTE = ['#2f6fed', '#1f9d6b', '#e08a1e', '#d6455d', '#8a5cf6', '#0ea5b7', '#6b7280', '#c2410c'];
 T.PALETTE = PALETTE;
-const UPDATE_LINK = 'https://namazvakitleri.diyanet.gov.tr/tr-TR/17871/selcuklu-icin-namaz-vakti';
-T.UPDATE_LINK = UPDATE_LINK;
 
-const ALARM_DEF = { vakitWhen: 'at', vakitBefore: 15, vakitEndWarn: 0, vakitSound: 'huzur', eventSound: 'zil', todoSound: 'nota', volume: 0.8, snooze: 10, ring: 30, vibrate: true, popup: true };
+const ALARM_DEF = { eventSound: 'zil', todoSound: 'nota', volume: 0.8, snooze: 10, ring: 30, vibrate: true, popup: true };
 T.ALARM_DEF = ALARM_DEF;
 function seed() {
   const today = new Date(), t = ymd(today), tm = ymd(addDays(today, 1));
@@ -50,10 +48,18 @@ function seed() {
       { id: uid(), text: 'Süt', qty: '1 lt', cat: 'Süt ürünleri', done: false, sample: true },
       { id: uid(), text: 'Yumurta', qty: '10', cat: 'Süt ürünleri', done: false, sample: true }
     ] }],
-    notes: [{ id: uid(), title: 'Namaz vakitlerini ve dini günleri güncelle', body: 'Yılda bir kez Diyanet sitesinden yıllık namaz vakitlerini ve dini günler listesini Excel olarak indir. Sonra Ayarlar bölümündeki "Excel yükle" ile yükle.\n\n' + UPDATE_LINK, color: 'gold', pinned: true, date: '', updated: Date.now() }],
-    prayer: {}, prayerRows: {}, religiousRows: {}, customHolidays: [],
-    settings: { weekStart: 1, theme: 'auto', jumuah: true, notifyVakit: true, alarmMig: 1, notifyEvents: true, city: null, weekNumbers: true, trackFrom: t, alarm: Object.assign({}, ALARM_DEF) }
+    notes: [], customHolidays: [],
+    settings: { weekStart: 1, theme: 'auto', notifyEvents: true, weekNumbers: true, layers: {}, alarm: Object.assign({}, ALARM_DEF) }
   };
+}
+// Eski sürümlerden kalan namaz ayarlarını ve vakit tablosunu temizler (namaz işaretleri silinmez, yedekte kalır)
+function tidy(s) {
+  for (const k of ['jumuah', 'notifyVakit', 'alarmMig', 'trackFrom', 'city']) delete s.settings[k];
+  for (const k of Object.keys(s.settings.alarm)) if (!(k in ALARM_DEF)) delete s.settings.alarm[k];
+  delete s.prayerRows;
+  delete s.religiousRows;
+  s.notes = (s.notes || []).filter(n => n.title !== 'Dini günleri güncelle');
+  return s;
 }
 function load() {
   try {
@@ -64,9 +70,7 @@ function load() {
       for (const k in d) if (s[k] == null) s[k] = d[k];
       s.settings = Object.assign({}, d.settings, s.settings);
       s.settings.alarm = Object.assign({}, ALARM_DEF, s.settings.alarm);
-      if (!s.settings.alarmMig) { s.settings.notifyVakit = true; s.settings.alarmMig = 1; }   // namaz alarmları varsayılan açık
-      if (!s.settings.trackFrom) s.settings.trackFrom = ymd(new Date());
-      return s;
+      return tidy(s);
     }
   } catch (e) { /* depolama yok */ }
   return seed();
@@ -87,6 +91,7 @@ T.importJSON = function (text) {
   Object.assign(S, d, o);
   S.settings = Object.assign({}, d.settings, o.settings);
   S.settings.alarm = Object.assign({}, ALARM_DEF, S.settings.alarm);
+  tidy(S);
   rebuildData(); ensureAcademic(); T.saveNow();
 };
 T.clearSamples = function () {
@@ -96,22 +101,12 @@ T.clearSamples = function () {
   T.save();
 };
 
-/* ---------- Namaz ve dini gün verisi ---------- */
-let prayerMap = {}, relMap = {};
-T.range = { min: null, max: null };
-T.city = 'Konya';
+/* ---------- Dini gün verisi (js/data.js içinde 2026-2032) ---------- */
+let relMap = {};
 function rebuildData() {
-  const D = window.DEFAULTS || { prayer: [], religious: [], city: 'Konya' };
-  prayerMap = {};
-  for (const r of D.prayer) prayerMap[r[0]] = { h: r[1], t: r.slice(2, 8) };
-  for (const d in S.prayerRows) { const r = S.prayerRows[d]; prayerMap[d] = { h: r[0], t: r.slice(1, 7) }; }
+  const D = window.DEFAULTS || { religious: [] };
   relMap = {};
-  const userYears = new Set(Object.keys(S.religiousRows).map(k => k.slice(0, 4)));
-  for (const [d, n] of D.religious) if (!userYears.has(d.slice(0, 4))) (relMap[d] = relMap[d] || []).push(n);
-  for (const d in S.religiousRows) relMap[d] = S.religiousRows[d].slice();
-  const keys = Object.keys(prayerMap).sort();
-  T.range = { min: keys[0] || null, max: keys[keys.length - 1] || null };
-  T.city = S.settings.city || D.city || 'Konya';
+  for (const [d, n, a] of D.religious) (relMap[d] = relMap[d] || []).push([n, !!a]);
   T.relYears = new Set(Object.keys(relMap).map(k => k.slice(0, 4)));
   approxCache = {};
 }
@@ -152,9 +147,9 @@ T.dayInfo = function (ds) {
   const md = ds.slice(5);
   if (FIXED[md]) hol.push({ name: FIXED[md], half: false });
   if (md === '10-28') hol.push({ name: 'Cumhuriyet Bayramı Arifesi', half: true });
-  let names = relMap[ds], approx = false;
-  if (!T.relYears.has(ds.slice(0, 4))) { names = approxYear(+ds.slice(0, 4))[ds]; approx = true; }
-  for (const n of names || []) {
+  let names = relMap[ds];
+  if (!T.relYears.has(ds.slice(0, 4))) names = (approxYear(+ds.slice(0, 4))[ds] || []).map(n => [n, true]);
+  for (const [n, approx] of names || []) {
     const t = trTitle(n);
     if (/BAYRAMI/.test(n)) hol.push({ name: t, half: false, approx });
     else if (/^AREFE/.test(n)) hol.push({ name: 'Arefe', half: true, approx });
@@ -163,7 +158,6 @@ T.dayInfo = function (ds) {
   for (const c of S.customHolidays) if (c.date === ds) hol.push({ name: c.name, half: !!c.half, custom: true, id: c.id });
   return { hol, rel };
 };
-T.hicri = ds => (prayerMap[ds] ? prayerMap[ds].h : '');
 
 /* ---------- Etkinlikler ---------- */
 T.calOf = id => S.calendars.find(c => c.id === id) || S.calendars[0] || { id: 'x', name: '-', color: PALETTE[0], visible: true };
@@ -178,6 +172,16 @@ function repeatMatch(ev, sd, S0) {
     default: return diff === 0;
   }
 }
+/* ---------- Katmanlar (görünüm filtresi; alarmları etkilemez) ---------- */
+T.LAYERS = [
+  { id: 'r', name: 'Resmî tatil', color: '#E24B4A' },
+  { id: 'd', name: 'Kandil ve dini gün', color: '#EF9F27' },
+  { id: 'a', name: 'Akademik', color: '#7F77DD' },
+  { id: 'e', name: 'Etkinlik', color: '#378ADD' },
+  { id: 't', name: 'Görevler', color: '#1D9E75' }
+];
+T.layerOn = id => (S.settings.layers || {})[id] !== false;
+T.setLayer = function (id, on) { S.settings.layers = Object.assign({}, S.settings.layers, { [id]: !!on }); T.save(); };
 T.eventsOn = function (ds) {
   const D = parseYmd(ds), out = [];
   for (const ev of S.events) {
@@ -224,89 +228,7 @@ T.agenda = function (from, n) {
 };
 T.overdue = ds => S.todos.filter(t => !t.done && t.date && t.date < ds).sort((a, b) => a.date.localeCompare(b.date));
 
-/* ---------- Namaz ---------- */
-const VAKITS = [
-  { k: 'sabah', n: 'Sabah', a: 0, b: 1 },
-  { k: 'ogle', n: 'Öğle', a: 2, b: 3 },
-  { k: 'ikindi', n: 'İkindi', a: 3, b: 4 },
-  { k: 'aksam', n: 'Akşam', a: 4, b: 5 },
-  { k: 'yatsi', n: 'Yatsı', a: 5, b: null }
-];
-T.VAKITS = VAKITS;
-T.prayerDay = ds => prayerMap[ds] || null;
 const at = (ds, hhmm) => { const [h, m] = hhmm.split(':').map(Number); const d = parseYmd(ds); d.setHours(h, m, 0, 0); return d; };
-T.window = function (ds, i) {
-  const p = prayerMap[ds];
-  if (!p) return null;
-  const v = VAKITS[i], s = at(ds, p.t[v.a]);
-  let e;
-  if (v.b != null) e = at(ds, p.t[v.b]);
-  else {
-    const nd = ymd(addDays(parseYmd(ds), 1)), np = prayerMap[nd];
-    e = at(nd, (np || p).t[0]);
-  }
-  return [s, e];
-};
-T.vakitName = (i, ds) => (i === 1 && S.settings.jumuah && parseYmd(ds).getDay() === 5 ? 'Cuma' : VAKITS[i].n);
-T.getMark = (ds, k) => (S.prayer[ds] && S.prayer[ds][k]) || null;
-T.setMark = function (ds, k, s) {
-  if (!s) { if (S.prayer[ds]) { delete S.prayer[ds][k]; if (!Object.keys(S.prayer[ds]).length) delete S.prayer[ds]; } }
-  else { const n = new Date(); (S.prayer[ds] = S.prayer[ds] || {})[k] = { s, t: pad(n.getHours()) + ':' + pad(n.getMinutes()) }; }
-  T.save();
-};
-// durum: nodata | wait | active | missed | k | z
-T.vakitState = function (ds, i, now) {
-  const w = T.window(ds, i);
-  const m = T.getMark(ds, VAKITS[i].k);
-  if (m) return { st: m.s, mark: m, w };
-  if (!w) return { st: 'nodata', w };
-  if (now < w[0]) return { st: 'wait', w };
-  if (now < w[1]) return { st: 'active', w };
-  if (ds < S.settings.trackFrom) return { st: 'old', w };   // takip başlamadan önceki işaretsiz günler "kılınmadı" sayılmaz
-  return { st: 'missed', w };
-};
-T.monthStats = function (y, m, now) {
-  let k = 0, z = 0, miss = 0;
-  const last = new Date(y, m + 1, 0).getDate();
-  for (let d = 1; d <= last; d++) {
-    const ds = y + '-' + pad(m + 1) + '-' + pad(d);
-    for (let i = 0; i < 5; i++) {
-      const s = T.vakitState(ds, i, now).st;
-      if (s === 'k') k++; else if (s === 'z') z++; else if (s === 'missed') miss++;
-    }
-  }
-  const tot = k + z + miss;
-  return { k, z, miss, tot, rate: tot ? Math.round(k / tot * 100) : 0 };
-};
-T.dayComplete = ds => VAKITS.every(v => { const m = T.getMark(ds, v.k); return m && m.s === 'k'; });
-T.streak = function (now) {
-  let d = new Date(now.getFullYear(), now.getMonth(), now.getDate()), n = 0;
-  if (!T.dayComplete(ymd(d))) d = addDays(d, -1);
-  while (n < 3650 && T.dayComplete(ymd(d))) { n++; d = addDays(d, -1); }
-  return n;
-};
-T.dayDots = ds => VAKITS.map((v, i) => T.vakitState(ds, i, new Date()).st);
-// Şu an içinde olunan vakit ve sıradaki
-T.nowVakit = function (now) {
-  const ds = ymd(now);
-  for (const dd of [ymd(addDays(now, -1)), ds]) {
-    for (let i = 0; i < 5; i++) {
-      const w = T.window(dd, i);
-      if (w && now >= w[0] && now < w[1]) return { ds: dd, i, w, left: w[1] - now };
-    }
-  }
-  return null;
-};
-T.nextVakit = function (now) {
-  for (let off = 0; off < 3; off++) {
-    const dd = ymd(addDays(now, off));
-    for (let i = 0; i < 5; i++) {
-      const w = T.window(dd, i);
-      if (w && w[0] > now) return { ds: dd, i, w, in: w[0] - now };
-    }
-  }
-  return null;
-};
 
 /* ---------- Hatırlatmalar ve alarmlar ---------- */
 function firedSet() { try { return JSON.parse(localStorage.getItem('takvim.fired') || '{}'); } catch (e) { return {}; } }
@@ -340,19 +262,6 @@ T.alarms = function (from, to) {
       }
     }
   }
-  if (S.settings.notifyVakit) {
-    for (let k = -1; k <= nd + 1; k++) {
-      const ds = ymd(addDays(d0, k));
-      for (let i = 0; i < 5; i++) {
-        const w = T.window(ds, i);
-        if (!w) continue;
-        const nm = T.vakitName(i, ds), hm = pad(w[0].getHours()) + ':' + pad(w[0].getMinutes()), vk = { ds, k: VAKITS[i].k };
-        if (A.vakitWhen === 'at' || A.vakitWhen === 'both') put({ key: 'v|' + ds + '|' + i, at: w[0].getTime(), until: w[0].getTime() + 3 * 60000, kind: 'vakit', sound: A.vakitSound, title: nm + ' vakti girdi', body: hm, vk });
-        if (A.vakitWhen === 'before' || A.vakitWhen === 'both') put({ key: 'vb|' + ds + '|' + i + '|' + A.vakitBefore, at: w[0].getTime() - A.vakitBefore * 60000, until: w[0].getTime(), kind: 'vakit-pre', sound: A.vakitSound, title: nm + ' vaktine ' + A.vakitBefore + ' dakika var', body: hm, vk });
-        if (A.vakitEndWarn > 0 && !T.getMark(ds, VAKITS[i].k)) put({ key: 've|' + ds + '|' + i + '|' + A.vakitEndWarn, at: w[1].getTime() - A.vakitEndWarn * 60000, until: w[1].getTime(), kind: 'vakit-end', sound: A.vakitSound, title: nm + ' vakti çıkıyor', body: A.vakitEndWarn + ' dakika kaldı. Kıldın mı?', vk });
-      }
-    }
-  }
   for (const z of T.snoozes()) put(Object.assign({}, z, { until: z.at + 2 * 3600e3 }));
   out.sort((a, b) => a.at - b.at);
   return out;
@@ -363,7 +272,7 @@ function snzSet(a) { try { localStorage.setItem('takvim.snz', JSON.stringify(a))
 T.snoozes = () => snzGet().filter(z => z.at > Date.now() - 2 * 3600e3 - 60000);
 T.snooze = function (item, min) {
   const a = snzGet().filter(z => z.at > Date.now() - 3 * 3600e3);
-  a.push({ key: 's|' + uid(), at: Date.now() + min * 60000, kind: item.kind, sound: item.sound, title: item.title, body: item.body, vk: item.vk || null });
+  a.push({ key: 's|' + uid(), at: Date.now() + min * 60000, kind: item.kind, sound: item.sound, title: item.title, body: item.body });
   snzSet(a);
 };
 // Şu an çalması gerekenler (bir kez çalar)
@@ -371,7 +280,6 @@ T.dueReminders = function (now) {
   const fired = firedSet(), nowMs = now.getTime(), out = [];
   for (const a of T.alarms(new Date(nowMs - 3 * 3600e3), now)) {
     if (nowMs > a.until || fired[a.key]) continue;
-    if (a.vk && /^vakit/.test(a.kind) && T.getMark(a.vk.ds, a.vk.k) && a.kind !== 'vakit') continue;   // zaten kılındıysa uyarma
     fired[a.key] = nowMs; out.push(Object.assign({ tag: a.key }, a));
   }
   if (out.length) {
@@ -439,80 +347,6 @@ T.parseQuick = function (text, base) {
   const allDay = h == null;
   const sm = allDay ? 0 : h * 60 + mi, em = Math.min(sm + 60, 1439);
   return { title, date: ymd(date), allDay, start: allDay ? '' : fromMin(sm), end: allDay ? '' : fromMin(em), repeat };
-};
-
-/* ---------- Excel içe aktarma ---------- */
-const TRM = { ocak: 1, 'şubat': 2, mart: 3, nisan: 4, 'mayıs': 5, haziran: 6, temmuz: 7, 'ağustos': 8, 'eylül': 9, ekim: 10, 'kasım': 11, 'aralık': 12 };
-const norm = v => String(v == null ? '' : v).replace(/ /g, ' ').trim().toLocaleLowerCase('tr');
-function serialToYM(n) { const d = new Date(Math.round((n - 25569) * 864e5)); return [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()]; }
-function cellTime(v) {
-  if (typeof v === 'number') { const mins = Math.round(v * 1440); return fromMin(mins % 1440); }
-  const m = /(\d{1,2})[:.](\d{2})/.exec(String(v || ''));
-  return m ? pad(+m[1]) + ':' + m[2] : null;
-}
-T.importWorkbook = function (buf, fileName) {
-  if (typeof XLSX === 'undefined') throw new Error('Excel okuyucu yüklenemedi.');
-  const wb = XLSX.read(buf, { type: 'array' });
-  const ws = wb.Sheets[wb.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
-  // Namaz vakitleri mi?
-  let hi = rows.findIndex(r => r && r.some(c => norm(c) === 'imsak') && r.some(c => norm(c) === 'yatsı'));
-  if (hi >= 0) {
-    const hdr = rows[hi].map(norm);
-    const col = n => hdr.indexOf(n);
-    const cDate = col('miladi tarih'), cHic = col('hicri tarih');
-    const cols = ['imsak', 'güneş', 'öğle', 'ikindi', 'akşam', 'yatsı'].map(col);
-    if (cDate < 0 || cols.some(c => c < 0)) throw new Error('Namaz vakti tablosunun sütunları tanınamadı.');
-    const out = {};
-    for (const r of rows.slice(hi + 1)) {
-      if (!r) continue;
-      let ds = null;
-      const c = r[cDate];
-      if (typeof c === 'number') { const [y, m, d] = serialToYM(c); ds = y + '-' + pad(m) + '-' + pad(d); }
-      else { const m = /(\d{1,2})\s+(\p{L}+)\s+(\d{4})/u.exec(String(c || '')); if (m && TRM[norm(m[2])]) ds = m[3] + '-' + pad(TRM[norm(m[2])]) + '-' + pad(+m[1]); }
-      if (!ds) continue;
-      const ts = cols.map(ci => cellTime(r[ci]));
-      if (ts.some(t => !t)) continue;
-      out[ds] = [String(r[cHic] || ''), ...ts];
-    }
-    const n = Object.keys(out).length;
-    if (!n) throw new Error('Dosyada geçerli bir namaz vakti satırı bulunamadı.');
-    Object.assign(S.prayerRows, out);
-    const t0 = String((rows[0] || [])[0] || '');
-    const cm = /^(.*?)\s+Namaz Vakitleri/i.exec(t0);
-    if (cm && cm[1]) S.settings.city = cm[1].trim();
-    rebuildData(); T.saveNow();
-    return { kind: 'prayer', msg: T.city + ' namaz vakitleri yüklendi: ' + n + ' gün (' + T.range.min.split('-').reverse().join('.') + ' – ' + T.range.max.split('-').reverse().join('.') + ').' };
-  }
-  // Dini günler mi?
-  hi = rows.findIndex(r => r && r.some(c => norm(c) === 'dini günler') && r.some(c => norm(c).startsWith('haf')));
-  if (hi >= 0) {
-    const hdr = rows[hi].map(norm);
-    const cDay = hdr.lastIndexOf('gün'), cMY = hdr.indexOf('ay-yıl'), cName = hdr.indexOf('dini günler');
-    if (cDay < 0 || cMY < 0 || cName < 0) throw new Error('Dini günler tablosunun sütunları tanınamadı.');
-    const out = {};
-    for (const r of rows.slice(hi + 1)) {
-      if (!r) continue;
-      const name = String(r[cName] || '').replace(/ /g, ' ').trim();
-      if (!/\p{L}/u.test(name)) continue;
-      let y, mo; const my = r[cMY];
-      if (typeof my === 'number') { [y, mo] = serialToYM(my); }
-      else if (my instanceof Date) { y = my.getFullYear(); mo = my.getMonth() + 1; }
-      else { const m = /(\d{1,2})[./](\d{4})/.exec(String(my || '')); if (!m) continue; mo = +m[1]; y = +m[2]; }
-      const day = parseInt(r[cDay], 10);
-      if (!day) continue;
-      const ds = y + '-' + pad(mo) + '-' + pad(day);
-      (out[ds] = out[ds] || []).push(name);
-    }
-    const n = Object.keys(out).length;
-    if (!n) throw new Error('Dosyada geçerli bir dini gün satırı bulunamadı.');
-    const years = new Set(Object.keys(out).map(k => k.slice(0, 4)));
-    for (const k of Object.keys(S.religiousRows)) if (years.has(k.slice(0, 4))) delete S.religiousRows[k];
-    Object.assign(S.religiousRows, out);
-    rebuildData(); T.saveNow();
-    return { kind: 'religious', msg: 'Dini günler yüklendi: ' + [...years].sort().join(', ') + ' (' + n + ' gün).' };
-  }
-  throw new Error('"' + (fileName || 'Dosya') + '" tanınmadı. Diyanet\'ten indirilen namaz vakitleri veya dini günler Excel dosyasını yükle.');
 };
 
 /* ---------- Akademik takvim ---------- */

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Takvim</title>
 <meta name="theme-color" content="#12211e">
-<meta name="description" content="Takvim, namaz takibi, görevler, alışveriş listesi ve notlar">
+<meta name="description" content="Takvim, akademik takvim, görevler, alışveriş listesi ve notlar">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -46,6 +46,7 @@
       <button class="btn primary" data-act="newev">+ Etkinlik</button>
       <div id="qprev" aria-live="polite"></div>
     </div>
+    <div id="layers" role="group" aria-label="Katmanlar"></div>
     <div id="banner"></div>
     <div id="view"></div>
   </main>
@@ -56,9 +57,8 @@
 <div id="modal" role="dialog" aria-modal="true"></div>
 <div id="alarm" aria-live="assertive"></div>
 <div id="toasts" aria-live="polite"></div>
-<input type="file" id="xl" accept=".xlsx,.xls,.ics,text/calendar" multiple hidden>
+<input type="file" id="xl" accept=".ics,text/calendar" multiple hidden>
 <input type="file" id="bk" accept=".json,application/json" hidden>
-<script src="vendor/xlsx.full.min.js"></script>
 <script src="js/data.js"></script>
 <script src="js/core.js"></script>
 <script src="js/views.js"></script>
